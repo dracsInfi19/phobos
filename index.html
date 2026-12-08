@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Phobos – catch the wrong pin before it fries your board</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="Paste your Arduino / ESP32 / STM32 code, tell it where you plugged each wire, and get exact pin, library and code fixes with a live 3D board.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🌑</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400;600;800&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#06100c;--panel:#0c1a14;--panel2:#10241b;--line:#21402f;--ink:#e9f2ec;--mut:#8fae9c;--cu:#e3a857;--ok:#5ee6a0;--err:#ff5d6c;--warn:#ffc857;--info:#6cb8ff;--r:14px;box-sizing:border-box}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 "Bricolage Grotesque",system-ui,sans-serif}
+body{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);background:radial-gradient(1200px 500px at 70% -10%,#12382a 0,transparent 60%),var(--bg)}
+.mono,textarea,input,select,code{font-family:"IBM Plex Mono",ui-monospace,monospace}
+header{display:flex;align-items:center;justify-content:space-between;padding:18px 28px;border-bottom:1px solid var(--line)}
+.logo{font-weight:800;font-size:22px;letter-spacing:-.02em}
+header p{margin:0;color:var(--mut);font-size:13px}
+main{display:grid;grid-template-columns:minmax(300px,380px) minmax(0,1fr) minmax(300px,400px);gap:16px;padding:16px 20px 40px;max-width:1700px;margin:auto}
+section{background:linear-gradient(180deg,var(--panel2),var(--panel));border:1px solid var(--line);border-radius:var(--r);padding:16px}
+h2{font-size:16px;margin:0 0 10px;font-weight:600}
+label{display:block;color:var(--mut);font-size:13px;margin:10px 0 4px}
+select,textarea,input{width:100%;background:#071410;color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:9px 10px;font-size:13px}
+textarea{height:300px;resize:vertical;line-height:1.45;white-space:pre}
+:focus-visible{outline:2px solid var(--cu);outline-offset:2px}
+button{cursor:pointer;border:0;border-radius:10px;padding:10px 14px;font:600 14px "Bricolage Grotesque";color:#1a1000;background:var(--cu)}
+button.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+button:hover{filter:brightness(1.1)}
+.row{display:flex;gap:8px;margin-top:12px}.row>*{flex:1}
+#stage{position:relative;height:540px;border-radius:var(--r);overflow:hidden;border:1px solid var(--line);background:radial-gradient(600px 300px at 50% 40%,#123a2b,#050d0a)}
+#stage canvas{display:block;width:100%;height:100%;cursor:grab;touch-action:none}
+#tip{position:absolute;left:14px;bottom:14px;max-width:70%;background:#050d0acc;border:1px solid var(--line);border-radius:10px;padding:8px 12px;font-size:13px;backdrop-filter:blur(6px)}
+.legend{position:absolute;right:12px;top:12px;display:flex;flex-direction:column;gap:5px;font-size:12px;background:#050d0acc;padding:8px 10px;border-radius:10px;border:1px solid var(--line)}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px}
+.col{display:flex;flex-direction:column;gap:16px;min-width:0}
+.score{display:flex;align-items:center;gap:16px}
+.ring{--p:0;width:92px;height:92px;border-radius:50%;display:grid;place-items:center;background:conic-gradient(var(--c,var(--ok)) calc(var(--p)*1%),#17302473 0);flex:none}
+.ring b{width:72px;height:72px;border-radius:50%;background:var(--panel);display:grid;place-items:center;font-size:24px}
+table{width:100%;border-collapse:collapse;font-size:13px}th{color:var(--mut);font-weight:400;text-align:left;padding:4px}td{padding:5px 4px;vertical-align:middle}
+td input{padding:6px 8px;width:92px}
+.chip{display:inline-block;padding:2px 8px;border-radius:99px;border:1px solid var(--line);font-size:12px;color:var(--mut)}
+.card{border-left:4px solid var(--info);background:#08150f;border-radius:10px;padding:10px 12px;margin:10px 0}
+.card.err{border-color:var(--err)}.card.warn{border-color:var(--warn)}.card.ok{border-color:var(--ok)}
+.card h3{margin:0 0 4px;font-size:14px}.card p{margin:0 0 6px;color:#c4d8cb}
+.card ol{margin:4px 0 0 18px;padding:0;color:#c4d8cb}.card li{margin:2px 0}
+code{background:#13301f;padding:1px 5px;border-radius:5px;font-size:12px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}.chips button{padding:6px 10px;font-size:13px}
+.chips button.on{background:var(--cu);color:#1a1000}
+small{color:var(--mut)}
+@media(max-width:1100px){main{grid-template-columns:1fr}#stage{height:420px}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<header><div class="logo">🌑 Phobos</div><p>Fear no wrong pin. Wiring, library and code diagnosis for Arduino, ESP32 and STM32.</p></header>
+<main>
+<div class="col">
+<section>
+<h2>1. Your project</h2>
+<label for="board">Board</label>
+<select id="board"><option value="esp32">ESP32 DevKit (30-pin)</option><option value="uno">Arduino Uno</option><option value="stm32">STM32 Blue Pill (F103)</option></select>
+<label for="code">Paste your sketch</label>
+<textarea id="code" spellcheck="false" aria-label="Sketch code"></textarea>
+<div class="row"><button id="go">Scan and diagnose</button><button class="ghost" id="sample">Load example</button></div>
+</section>
+<section>
+<h2>Something not working?</h2>
+<div class="chips" id="sym"></div><div id="symOut"><small>Pick a symptom to see the usual causes.</small></div>
+</section>
+</div>
+
+<div class="col">
+<div id="stage"><div class="legend"><span><i class="dot" style="background:#5ee6a0"></i>Wired correctly</span><span><i class="dot" style="background:#ff5d6c"></i>Wrong or unsafe pin</span><span><i class="dot" style="background:#ffc857"></i>Where code expects it</span><span><i class="dot" style="background:#ffb020"></i>Works, but risky</span><small>Drag to rotate, scroll to zoom, click a pin</small></div><div id="tip">Click any pin to see what it can do.</div></div>
+<section>
+<h2>2. Where did you actually plug each wire?</h2>
+<table><thead><tr><th>Signal</th><th>Code says</th><th>You wired</th></tr></thead><tbody id="wires"><tr><td colspan="3"><small>Press “Scan and diagnose” and every pin your code uses appears here, pre-filled. Change the ones you plugged somewhere else.</small></td></tr></tbody></table>
+<small>A website can’t see your jumper wires, so Phobos compares your code with the pins you report here.</small>
+</section>
+</div>
+
+<div class="col">
+<section><div class="score"><div class="ring" id="ring"><b id="sc">–</b></div><div><h2 style="margin:0">Health score</h2><small id="sum">Waiting for a scan.</small></div></div></section>
+<section><h2>3. Diagnosis and fixes</h2><div id="report"><small>Problems appear here with the exact pin, library and steps to fix them.</small></div></section>
+</div>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const $=s=>document.querySelector(s);
+const rng=(a,b)=>Array.from({length:b-a+1},(_,i)=>String(a+i));
+const BOARDS={
+ esp32:{name:'ESP32',L:['EN','36','39','34','35','32','33','25','26','27','14','12','13','GND'],R:['23','22','1','3','21','19','18','5','17','16','4','0','2','15']},
+ uno:{name:'Arduino Uno',L:['A0','A1','A2','A3','A4','A5','GND','5V','3V3'],R:['13','12','11','10','9','8','7','6','5','4','3','2','1','0']},
+ stm32:{name:'STM32 Blue Pill',L:['PB12','PB13','PB14','PB15','PA8','PA9','PA10','PA11','PA12','PA15','PB3','PB4','PB5','PB6','PB7','PB8','PB9'],R:['PC13','PC14','PC15','PA0','PA1','PA2','PA3','PA4','PA5','PA6','PA7','PB0','PB1','PB10','PB11']}
+};
+const caps=(b,p)=>{
+ const o={out:true,inp:true,adc:false,pwm:true,notes:[],bad:''};
+ if(['GND','5V','3V3','EN'].includes(p)){o.out=o.inp=o.pwm=false;o.bad='is a power/reset pin, not a signal pin';return o}
+ if(b==='esp32'){const n=+p;
+  if([34,35,36,39].includes(n)){o.out=false;o.pwm=false;o.notes.push('Input-only: cannot drive LEDs, relays, servos or any output. No internal pull-up.')}
+  if(n>=6&&n<=11){o.out=o.inp=o.pwm=false;o.bad='is wired to the on-board flash chip and must never be used'}
+  if([0,2,5,12,15].includes(n))o.notes.push('Strapping pin: a device pulling it HIGH/LOW at boot can stop the ESP32 from booting or uploading.');
+  if(n===1||n===3)o.notes.push('UART0 (USB serial). Using it breaks Serial Monitor and uploads.');
+  if([32,33,34,35,36,39].includes(n))o.adc='ADC1';else if([0,2,4,12,13,14,15,25,26,27].includes(n))o.adc='ADC2';
+  if(o.adc==='ADC2')o.notes.push('ADC2 does not work while Wi-Fi is on.');
+ }
+ if(b==='uno'){const a=/^A\d$/.test(p);if(a)o.adc='ADC';o.pwm=['3','5','6','9','10','11'].includes(p);
+  if(p==='0'||p==='1')o.notes.push('Hardware Serial pins: unplug them while uploading and avoid Serial.print together.');
+  if(p==='13')o.notes.push('Shares the on-board LED; may glow or load the signal.')}
+ if(b==='stm32'){if(/^PA([0-7])$|^PB[01]$/.test(p))o.adc='ADC';
+  o.pwm=['PA0','PA1','PA2','PA3','PA6','PA7','PA8','PA9','PA10','PB0','PB1','PB6','PB7','PB8','PB9'].includes(p);
+  if(p==='PC13')o.notes.push('On-board LED, active LOW and weak: do not drive loads from it.');
+  if(['PA11','PA12'].includes(p))o.notes.push('USB D−/D+ pins. Using them disables USB.');
+  if(['PA13','PA14'].includes(p))o.notes.push('SWD programming pins. Re-using them can lock you out of uploads.');
+  if(['PA15','PB3','PB4'].includes(p))o.notes.push('JTAG pins; need remapping before use as normal GPIO.');
+  if(['PC14','PC15'].includes(p))o.notes.push('Crystal pins; limited drive, avoid for sensors.')}
+ return o};
+const valid=(b,p)=>BOARDS[b].L.includes(p)||BOARDS[b].R.includes(p);
+const LIBS={'DHT.h':['DHT sensor library','Adafruit Unified Sensor'],'Servo.h':['*servo'],'Adafruit_SSD1306.h':['Adafruit SSD1306','Adafruit GFX Library'],'Adafruit_GFX.h':['Adafruit GFX Library'],'LiquidCrystal_I2C.h':['LiquidCrystal I2C (Frank de Brabander)'],'OneWire.h':['OneWire'],'DallasTemperature.h':['DallasTemperature'],'PubSubClient.h':['PubSubClient'],'Adafruit_BMP280.h':['Adafruit BMP280 Library'],'Adafruit_MPU6050.h':['Adafruit MPU6050'],'MPU6050.h':['MPU6050 (Electronic Cats)'],'NewPing.h':['NewPing'],'ArduinoJson.h':['ArduinoJson'],'IRremote.h':['IRremote'],'MFRC522.h':['MFRC522'],'TinyGPS++.h':['TinyGPSPlus'],'Keypad.h':['Keypad'],'Adafruit_NeoPixel.h':['Adafruit NeoPixel'],'BH1750.h':['BH1750']};
+const BUILTIN=['Wire.h','SPI.h','WiFi.h','HTTPClient.h','BluetoothSerial.h','EEPROM.h','Stepper.h','SoftwareSerial.h'];
+const COMP=[[/trig|echo|sonar|ultra/i,'HC-SR04 ultrasonic'],[/dht/i,'DHT11/DHT22'],[/servo/i,'Servo motor'],[/led|lamp/i,'LED'],[/btn|button|switch|\bsw/i,'Push button'],[/relay/i,'Relay module'],[/buzz|speaker/i,'Buzzer'],[/ldr|light|lux/i,'LDR / light sensor'],[/pot|soil|mq\d?|gas|analog|sensor/i,'Analog sensor'],[/pir|motion/i,'PIR motion sensor'],[/sda|scl/i,'I2C device'],[/motor|\bin\d|ena|enb/i,'Motor driver'],[/ds18|onewire|temp/i,'Temperature probe']];
+const compOf=n=>(COMP.find(c=>c[0].test(n))||[0,'Signal'])[1];
+const RK={out:1,in:0,pwm:2,analog:3,i2c:4};
+let board='esp32',signals=[],wired={},code='';
+function parse(src){
+ src=src.replace(/\/\/.*$/gm,'').replace(/\/\*[\s\S]*?\*\//g,'');
+ const defs={};let m;
+ const re=/#define\s+(\w+)\s+((?:GPIO)?[A-Za-z]{0,2}\d+)\b|\b(?:const\s+)?(?:static\s+)?(?:int|uint8_t|byte|gpio_num_t|short)\s+(\w+)\s*=\s*((?:GPIO)?[A-Za-z]{0,2}\d+)\s*;/g;
+ while(m=re.exec(src))defs[m[1]||m[3]]=m[2]||m[4];
+ const S={};
+ const add=(tok,role)=>{let pin=defs[tok],name=tok;if(!pin){if(/^(GPIO)?\d{1,2}$|^A\d$|^D\d{1,2}$|^P[A-C]\d{1,2}$/i.test(tok)){pin=tok;name='pin '+tok}else return}
+  pin=nm(pin);const s=S[name]||(S[name]={name,code:pin,role:'in',rank:-1});if(RK[role]>s.rank){s.role=role;s.rank=RK[role]}};
+ const R=(rx,fn)=>{let x;rx.lastIndex=0;while(x=rx.exec(src))fn(x)};
+ R(/pinMode\s*\(\s*(\w+)\s*,\s*(\w+)/g,x=>add(x[1],/^OUTPUT/.test(x[2])?'out':'in'));
+ R(/digitalWrite\s*\(\s*(\w+)/g,x=>add(x[1],'out'));R(/digitalRead\s*\(\s*(\w+)/g,x=>add(x[1],'in'));
+ R(/analogRead\s*\(\s*(\w+)/g,x=>add(x[1],'analog'));R(/(?:analogWrite|ledcAttachPin)\s*\(\s*(\w+)/g,x=>add(x[1],'pwm'));
+ R(/digitalPinToInterrupt\s*\(\s*(\w+)/g,x=>add(x[1],'in'));R(/\.attach\s*\(\s*(\w+)/g,x=>add(x[1],'pwm'));
+ R(/\b(?:DHT|OneWire)\s+\w+\s*\(\s*(\w+)/g,x=>add(x[1],'in'));
+ R(/Wire\.begin\s*\(\s*(\w+)\s*,\s*(\w+)/g,x=>{add(x[1],'i2c');add(x[2],'i2c')});
+ R(/NewPing\s+\w+\s*\(\s*(\w+)\s*,\s*(\w+)/g,x=>{add(x[1],'out');add(x[2],'in')});
+ Object.keys(defs).forEach(k=>{if(!S[k]&&COMP.some(c=>c[0].test(k))&&/^(GPIO)?\d{1,2}$|^A\d$|^P[A-C]\d+$/i.test(defs[k]))add(k,'in')});
+ return Object.values(S).map(s=>({...s,comp:compOf(s.name)}));
+}
+function nm(v){v=String(v).toUpperCase().trim().replace(/^GPIO/,'');if(board==='uno')v=v.replace(/^D(\d)/,'$1');return v}
+function diagnose(){
+ const out=[],st={};const mark=(p,s)=>{const o={err:3,warn:2,exp:1.5,ok:1,risk:2};if(!st[p]||o[s]>o[st[p]])st[p]=s};
+ const add=(sev,title,body,fix)=>out.push({sev,title,body,fix});
+ const b=board,wifi=/WiFi\.h|esp_wifi|WiFi\.begin/.test(code);
+ signals.forEach(s=>{
+  const w=nm(wired[s.name]||s.code),c=s.code,lab=`${s.comp} (${s.name})`;
+  const pc=n=>b==='esp32'?'GPIO'+n:n;
+  const wc=valid(b,w)?caps(b,w):null;
+  const roleBad=(cp,pin)=>{const L=[];if(!cp)return L;
+   if(cp.bad)L.push(['err',`Pin ${pc(pin)} ${cp.bad}.`]);
+   else{if((s.role==='out'||s.role==='pwm')&&!cp.out)L.push(['err',`${pc(pin)} cannot be an output, but the code drives it.`]);
+    if(s.role==='pwm'&&cp.out&&!cp.pwm)L.push(['err',`${pc(pin)} has no PWM. ${s.comp} needs a PWM pin (${b==='uno'?'3, 5, 6, 9, 10, 11':'see PWM-capable pins'}).`]);
+    if(s.role==='analog'&&!cp.adc)L.push(['err',`${pc(pin)} has no analog input (ADC). Use an ${b==='uno'?'A0–A5':b==='stm32'?'PA0–PA7 / PB0–PB1':'ADC1 pin like 32, 33, 34, 35, 36, 39'} pin.`]);
+    if(s.role==='analog'&&cp.adc==='ADC2'&&wifi)L.push(['err',`${pc(pin)} is on ADC2, which returns garbage while Wi-Fi is active. Move to an ADC1 pin (32–39).`]);
+    cp.notes.forEach(n=>{if(!(/input-only/i.test(n)&&s.role==='in')&&!(/ADC2/.test(n)&&s.role!=='analog'))L.push(['warn',n])})}
+   return L};
+  if(!valid(b,w)){add('err',`${lab}: “${wired[s.name]}” is not a pin on ${BOARDS[b].name}`,`Check the label printed on the board next to the pin.`,[`Use one of: ${BOARDS[b].R.concat(BOARDS[b].L).filter(p=>!caps(b,p).bad).join(', ')}`]);return}
+  if(w!==c){
+   mark(w,'err');if(valid(b,c))mark(c,'exp');
+   const other=signals.find(o=>o!==s&&o.code===w);
+   const alt=!roleBad(wc,w).some(r=>r[0]==='err');
+   add('err',`${lab} is on pin ${w}, but the code expects pin ${c}`,
+    `Your sketch uses <code>${s.name}</code> = ${c}, yet the wire is in ${pc(w)}. The code will read or drive the wrong pin, so the ${s.comp} will look dead or give random values.${other?` Pin ${w} is the code pin for <b>${other.name}</b>, so these two may be swapped.`:''}`,
+    [`Move the ${s.comp} wire from ${pc(w)} to ${pc(c)} (recommended, no code change).`,alt?`Or keep the wire and change the code to <code>${/^pin /.test(s.name)?'pin number':'#define / const '+s.name+' '}${w}</code>, then re-upload.`:`Changing the code to ${w} is not an option: that pin cannot do the job (see below).`]);
+   roleBad(wc,w).forEach(r=>{mark(w,r[0]);add(r[0],`Pin ${w} is a poor home for ${s.comp}`,r[1],[`Use pin ${c} as the code intends.`])});
+  }else{
+   const iss=roleBad(wc,c);
+   if(!iss.length){mark(c,'ok')}else iss.forEach(r=>{mark(c,r[0]==='err'?'err':'risk');add(r[0],`${lab} on ${pc(c)}: ${r[0]==='err'?'will not work':'works, but risky'}`,r[1],r[0]==='err'?['Move the wire and the code to a safe pin of the same type.']:[`Prefer a non-strapping pin if you see boot or upload problems.`])});
+  }});
+ const seen={};signals.forEach(s=>{const w=nm(wired[s.name]||s.code);(seen[w]=seen[w]||[]).push(s)});
+ Object.entries(seen).forEach(([p,a])=>{if(a.length>1&&!a.every(x=>x.role==='i2c')){mark(p,'err');add('err',`Pin ${p} is used by ${a.map(x=>x.name).join(' and ')}`,'Two different signals on one pin will fight each other.',[`Give each signal its own pin.`])}});
+ if(!/void\s+setup\s*\(/.test(code)||!/void\s+loop\s*\(/.test(code))add('err','setup() or loop() is missing','Arduino-style sketches need both functions or they will not compile.',['Add <code>void setup(){}</code> and <code>void loop(){}</code>.']);
+ if(/Serial\.(print|println)/.test(code)&&!/Serial\.begin/.test(code))add('err','Serial.print used but Serial.begin is missing','Nothing will show in the Serial Monitor.',['Add <code>Serial.begin(115200);</code> as the first line of setup().']);
+ const baud=(code.match(/Serial\.begin\s*\(\s*(\d+)/)||[])[1];
+ if(baud)add('info',`Serial Monitor must be set to ${baud} baud`,'A mismatch shows garbage characters.',[`Set the dropdown at the bottom of the Serial Monitor to ${baud}.`]);
+ const inc=[...code.matchAll(/#include\s*[<"]([^>"]+)[>"]/g)].map(x=>x[1]);
+ const need=new Set();
+ inc.forEach(h=>{const l=LIBS[h];if(!l)return;l.forEach(n=>{if(n==='*servo'){if(b==='esp32')need.add('ESP32Servo')}else need.add(n)})});
+ if(signals.some(s=>s.comp==='DHT11/DHT22')&&!inc.includes('DHT.h'))add('warn','DHT sensor detected but DHT.h is not included','The code refers to a DHT sensor without its library header.',['Add <code>#include &lt;DHT.h&gt;</code> at the top.']);
+ if(b==='esp32'&&inc.includes('Servo.h'))add('warn','Servo.h does not work on ESP32','The standard Servo library fails to compile on ESP32 cores.',['Install <b>ESP32Servo</b>, then use <code>#include &lt;ESP32Servo.h&gt;</code>.']);
+ need.forEach(n=>add('info',`Install library: ${n}`,'Needed by your #include lines.',[`Arduino IDE: Sketch → Include Library → Manage Libraries → search “${n}” → Install.`,`PlatformIO: add <code>lib_deps = ${n}</code> to platformio.ini.`,'Close and re-open the sketch, then compile again.']));
+ inc.filter(h=>/WiFi\.h|BluetoothSerial/.test(h)&&b!=='esp32').forEach(h=>add('err',`${h} is ESP32-only`,`${BOARDS[b].name} has no Wi-Fi or Bluetooth built in.`,['Use an ESP32 or add an ESP-01 / HC-05 module with its own library.']));
+ if(b==='esp32')add('info','Board package check','Compile errors like “board not found” mean the ESP32 core is missing.',['Arduino IDE → Settings → Additional Boards Manager URLs: <code>https://espressif.github.io/arduino-esp32/package_esp32_index.json</code>','Tools → Board → Boards Manager → install “esp32 by Espressif”.','Tools → Board → ESP32 Dev Module, then select the right Port.']);
+ if(b==='stm32')add('info','STM32 upload setup','Blue Pill uploads fail most often because of the boot jumper.',['Install “STM32 MCU based boards” (STMicroelectronics) in Boards Manager.','Tools → Upload method: STLink (or Serial with BOOT0 = 1).','After a serial upload set BOOT0 back to 0 and press reset.']);
+ if(b==='esp32'&&signals.some(s=>/servo|relay|motor/i.test(s.comp)))add('warn','Power: servos, relays and motors can reset the ESP32','Brown-outs appear as random “Brownout detector was triggered” reboots.',['Power them from a separate 5 V supply, not the 3V3 pin.','Connect the grounds of both supplies together.','Add a 470 µF capacitor across the servo supply.']);
+ if(signals.some(s=>s.role==='i2c'||/I2C/.test(s.comp)))add('info','I²C checklist','SDA and SCL need pull-up resistors and the right address.',['Add 4.7 kΩ pull-ups from SDA and SCL to 3.3 V if the module has none.','Run an I²C scanner sketch to confirm the address (often 0x27 or 0x3C).']);
+ if(!signals.length)add('warn','No pins found in the code','Declare pins with <code>#define NAME 5</code> or <code>const int NAME = 5;</code> and use them in pinMode / digitalWrite / analogRead.',[]);
+ const E=out.filter(x=>x.sev==='err').length,W=out.filter(x=>x.sev==='warn').length;
+ const score=Math.max(0,100-E*22-W*8);if(!E&&!W&&signals.length)out.unshift({sev:'ok',title:'Wiring matches your code',body:'Every signal is on the pin your code expects and none are on risky pins.',fix:[]});
+ $('#sc').textContent=signals.length?score:'–';const r=$('#ring');r.style.setProperty('--p',score);r.style.setProperty('--c',score>75?'var(--ok)':score>45?'var(--warn)':'var(--err)');
+ $('#sum').textContent=`${E} error${E==1?'':'s'}, ${W} warning${W==1?'':'s'}`;
+ const ord={err:0,warn:1,info:2,ok:3};out.sort((a,b)=>ord[a.sev]-ord[b.sev]);
+ $('#report').innerHTML=out.map(x=>`<div class="card ${x.sev}"><h3>${x.title}</h3><p>${x.body}</p>${x.fix.length?'<ol>'+x.fix.map(f=>'<li>'+f+'</li>').join('')+'</ol>':''}</div>`).join('');
+ paint(st);
+}
+function table(){
+ $('#wires').innerHTML=signals.map((s,i)=>`<tr><td>${s.comp}<br><small class="mono">${s.name} · ${s.role}</small></td><td><span class="chip mono">${s.code}</span></td><td><input class="mono" list="pins" data-i="${i}" value="${wired[s.name]||s.code}" aria-label="Pin where ${s.name} is wired"></td></tr>`).join('')+`<datalist id="pins">${BOARDS[board].L.concat(BOARDS[board].R).map(p=>`<option value="${p}">`).join('')}</datalist>`;
+ document.querySelectorAll('#wires input').forEach(el=>el.oninput=()=>{wired[signals[el.dataset.i].name]=el.value.trim();diagnose()});
+}
+function scan(){board=$('#board').value;code=$('#code').value;const old=wired;signals=parse(code);wired={};signals.forEach(s=>{if(old[s.name])wired[s.name]=old[s.name]});table();diagnose();build()}
+const SAMPLE={esp32:`#include <WiFi.h>
+#include <DHT.h>
+#include <Servo.h>
+
+#define TRIG_PIN 5
+#define ECHO_PIN 18
+#define DHT_PIN 4
+#define SERVO_PIN 13
+#define LDR_PIN 34
+
+DHT dht(DHT_PIN, DHT11);
+Servo servo1;
+
+void setup() {
+  Serial.begin(9600);
+  pinMode(TRIG_PIN, OUTPUT);
+  pinMode(ECHO_PIN, INPUT);
+  servo1.attach(SERVO_PIN);
+  dht.begin();
+}
+
+void loop() {
+  int light = analogRead(LDR_PIN);
+  float t = dht.readTemperature();
+  Serial.println(t);
+  delay(1000);
+}`,uno:`#include <DHT.h>
+#define DHT_PIN 2
+#define LED_PIN 7
+#define SERVO_PIN 4
+DHT dht(DHT_PIN, DHT11);
+void setup(){ Serial.begin(9600); pinMode(LED_PIN, OUTPUT); analogWrite(SERVO_PIN,128); dht.begin(); }
+void loop(){ Serial.println(dht.readTemperature()); delay(1000); }`,stm32:`#define LED_PIN PC13
+#define BTN_PIN PA0
+#define SENSOR_PIN PB5
+void setup(){ Serial.begin(115200); pinMode(LED_PIN, OUTPUT); pinMode(BTN_PIN, INPUT_PULLUP); }
+void loop(){ int v = analogRead(SENSOR_PIN); digitalWrite(LED_PIN, digitalRead(BTN_PIN)); delay(200); }`};
+const SYM={'Upload fails':['Wrong Board or Port under Tools → pick them again.','Charge-only USB cable: use a data cable.','ESP32: hold the BOOT button while “Connecting…” shows; install CP210x or CH340 driver.','Unplug wires from TX/RX (GPIO1/3, Uno 0/1) and GPIO0 during upload.','STM32: BOOT0 = 1 for serial upload, or use ST-Link.'],
+'Sensor reads 0 or NaN':['Pin in code differs from the pin you used: run the scan above.','No common ground between sensor and board.','DHT: needs a 10 kΩ pull-up on data and 2 s between reads.','Analog sensor on ESP32 ADC2 pin while Wi-Fi is on.','Sensor needs 5 V but you gave 3.3 V (or the reverse).'],
+'Board keeps rebooting':['Brown-out: motors, servos or relays on the board’s 3V3/5V pin. Use a separate supply.','Weak USB cable or port: try a powered hub.','ESP32: infinite loop with no delay triggers the watchdog; add delay(1).','A pin driven on a strapping pin (GPIO0, 2, 12, 15).'],
+'Serial shows garbage':['Baud rate in the monitor differs from Serial.begin().','ESP32 boot messages are 115200: use that rate.','Another device is on TX/RX pins.'],
+'Wi-Fi will not connect':['ESP32 only works on 2.4 GHz, not 5 GHz.','SSID or password has a typo or trailing space.','Weak power: Wi-Fi bursts need a good supply.','Call WiFi.mode(WIFI_STA) before WiFi.begin().'],
+'I²C device not found':['SDA and SCL swapped: ESP32 default is 21 (SDA) and 22 (SCL); Uno A4/A5; Blue Pill PB7/PB6.','Missing pull-ups (4.7 kΩ to 3.3 V).','Run an I²C scanner to find the real address.','Level mismatch: 5 V module on a 3.3 V board.']};
+$('#sym').innerHTML=Object.keys(SYM).map(k=>`<button class="ghost" data-k="${k}">${k}</button>`).join('');
+$('#sym').onclick=e=>{const k=e.target.dataset.k;if(!k)return;document.querySelectorAll('#sym button').forEach(x=>x.classList.toggle('on',x===e.target));$('#symOut').innerHTML='<div class="card"><ol>'+SYM[k].map(x=>'<li>'+x+'</li>').join('')+'</ol></div>'};
+$('#go').onclick=scan;$('#sample').onclick=()=>{$('#code').value=SAMPLE[$('#board').value];wired={};scan()};
+$('#board').onchange=()=>{wired={};$('#code').value=SAMPLE[$('#board').value];scan()};
+$('#code').value=SAMPLE.esp32;
+
+/* ---------- 3D ---------- */
+let moon,scene,cam,ren,boardGrp,pegs={},wiresGrp,theta=-.5,phi=1.0,rad=9,auto=true;
+const COL={ok:0x5ee6a0,err:0xff5d6c,exp:0xffc857,risk:0xffb020,idle:0xcfa760};
+function label(t,w=.5){const c=document.createElement('canvas');c.width=128;c.height=64;const x=c.getContext('2d');x.fillStyle='#e9f2ec';x.font='600 34px sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText(t,64,32);const s=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),transparent:true,depthTest:false}));s.scale.set(w,w/2,1);return s}
+function build(){
+ const el=$('#stage');
+ if(!ren){scene=new THREE.Scene();cam=new THREE.PerspectiveCamera(42,1,.1,100);ren=new THREE.WebGLRenderer({antialias:true,alpha:true});ren.setPixelRatio(Math.min(devicePixelRatio,2));el.prepend(ren.domElement);
+  scene.add(new THREE.AmbientLight(0xffffff,.7));
+  moon=new THREE.Mesh(new THREE.IcosahedronGeometry(1.5,2),new THREE.MeshStandardMaterial({color:0x8d827a,flatShading:true,roughness:1}));moon.position.set(-6,3.5,-8);moon.scale.set(1.25,1,1);scene.add(moon);
+  const sp=[];for(let i=0;i<500;i++){const r=30+Math.random()*20,a=Math.random()*6.283,b=Math.acos(2*Math.random()-1);sp.push(r*Math.sin(b)*Math.cos(a),r*Math.cos(b),r*Math.sin(b)*Math.sin(a))}
+  scene.add(new THREE.Points(new THREE.BufferGeometry().setAttribute('position',new THREE.Float32BufferAttribute(sp,3)),new THREE.PointsMaterial({color:0xcfe8da,size:.12})));const d=new THREE.DirectionalLight(0xffffff,.9);d.position.set(4,8,5);scene.add(d);
+  const rs=()=>{ren.setSize(el.clientWidth,el.clientHeight);cam.aspect=el.clientWidth/el.clientHeight;cam.updateProjectionMatrix()};rs();new ResizeObserver(rs).observe(el);
+  let down=null,moved=0;const cv=ren.domElement;
+  cv.onpointerdown=e=>{down=[e.clientX,e.clientY];moved=0;auto=false;cv.setPointerCapture(e.pointerId)};
+  cv.onpointermove=e=>{if(!down)return;theta-=(e.clientX-down[0])*.007;phi=Math.min(1.45,Math.max(.25,phi-(e.clientY-down[1])*.007));moved+=Math.abs(e.clientX-down[0])+Math.abs(e.clientY-down[1]);down=[e.clientX,e.clientY]};
+  cv.onpointerup=e=>{down=null;if(moved<5)pick(e)};
+  cv.onwheel=e=>{e.preventDefault();rad=Math.min(16,Math.max(4,rad+e.deltaY*.005))};
+  (function loop(){requestAnimationFrame(loop);if(auto)theta+=.002;moon.rotation.y+=.002;moon.rotation.x+=.0008;cam.position.set(rad*Math.sin(phi)*Math.sin(theta),rad*Math.cos(phi),rad*Math.sin(phi)*Math.cos(theta));cam.lookAt(0,0,0);ren.render(scene,cam)})();}
+ if(boardGrp)scene.remove(boardGrp);boardGrp=new THREE.Group();pegs={};
+ const B=BOARDS[board],n=Math.max(B.L.length,B.R.length),sp=.36,len=n*sp+.9,W=2.6;
+ const pcb=new THREE.Mesh(new THREE.BoxGeometry(W,.12,len),new THREE.MeshStandardMaterial({color:0x0b4a30,roughness:.5,metalness:.2}));boardGrp.add(pcb);
+ const chip=new THREE.Mesh(new THREE.BoxGeometry(1.1,.14,1.4),new THREE.MeshStandardMaterial({color:0x111,roughness:.4}));chip.position.set(0,.13,-len*.15);boardGrp.add(chip);
+ const usb=new THREE.Mesh(new THREE.BoxGeometry(.8,.25,.6),new THREE.MeshStandardMaterial({color:0xb9c2c8,metalness:.8,roughness:.3}));usb.position.set(0,.18,len/2-.25);boardGrp.add(usb);
+ const side=(arr,x)=>arr.forEach((p,i)=>{const z=-len/2+.6+i*sp;const m=new THREE.Mesh(new THREE.CylinderGeometry(.09,.09,.22,16),new THREE.MeshStandardMaterial({color:COL.idle,metalness:.9,roughness:.25}));m.position.set(x,.15,z);m.userData.pin=p;boardGrp.add(m);pegs[p]=m;const l=label(p,.52);l.position.set(x+(x>0?.42:-.42),.2,z);boardGrp.add(l)});
+ side(B.L,-W/2+.18);side(B.R,W/2-.18);
+ const grid=new THREE.GridHelper(14,28,0x1d5b41,0x123a2b);grid.position.y=-.5;boardGrp.add(grid);
+ scene.add(boardGrp);wiresGrp=new THREE.Group();boardGrp.add(wiresGrp);diagnoseWires();
+}
+let lastSt={};
+function paint(st){lastSt=st;if(!ren)return;Object.entries(pegs).forEach(([p,m])=>{const s=st[p]||'idle';m.material.color.setHex(COL[s]);m.material.emissive.setHex(s==='idle'?0:COL[s]);m.material.emissiveIntensity=s==='idle'?0:.55;m.scale.y=s==='idle'?1:1.8;m.position.y=s==='idle'?.15:.22});diagnoseWires()}
+function diagnoseWires(){
+ while(wiresGrp.children.length)wiresGrp.remove(wiresGrp.children[0]);
+ signals.forEach((s,i)=>{const w=nm(wired[s.name]||s.code),c=s.code;if(!pegs[w])return;
+  const bad=w!==c,p0=pegs[w].position,side=p0.x>0?1:-1,
+  node=new THREE.Vector3(side*(2.3+(i%3)*.4),1.6+(i%4)*.25,p0.z);
+  const ok=!bad&&lastSt[w]==='ok';const col=bad||lastSt[w]==='err'?COL.err:ok?COL.ok:COL.risk;
+  const curve=new THREE.QuadraticBezierCurve3(new THREE.Vector3(p0.x,.3,p0.z),new THREE.Vector3(p0.x+side*.8,1.8,p0.z),node);
+  wiresGrp.add(new THREE.Mesh(new THREE.TubeGeometry(curve,24,.03,6),new THREE.MeshBasicMaterial({color:col})));
+  const box=new THREE.Mesh(new THREE.BoxGeometry(.28,.28,.28),new THREE.MeshStandardMaterial({color:col,emissive:col,emissiveIntensity:.35}));box.position.copy(node);wiresGrp.add(box);
+  const l=label(s.comp.split(' ')[0],.9);l.position.set(node.x,node.y+.4,node.z);wiresGrp.add(l);
+  if(bad&&pegs[c]){const q=pegs[c].position,g=new THREE.QuadraticBezierCurve3(new THREE.Vector3(q.x,.3,q.z),new THREE.Vector3(q.x+(q.x>0?.8:-.8),1.2,q.z),node);
+   const ln=new THREE.Line(new THREE.BufferGeometry().setFromPoints(g.getPoints(24)),new THREE.LineDashedMaterial({color:COL.exp,dashSize:.1,gapSize:.08}));ln.computeLineDistances();wiresGrp.add(ln)}});
+}
+function pick(e){const r=ren.domElement.getBoundingClientRect(),v=new THREE.Vector2((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1),rc=new THREE.Raycaster();rc.setFromCamera(v,cam);
+ const h=rc.intersectObjects(Object.values(pegs))[0];if(!h)return;const p=h.object.userData.pin,c=caps(board,p);
+ const t=[];if(c.bad)t.push(c.bad);else{t.push(c.out?'output':'input only');if(c.adc)t.push(c.adc+' analog');if(c.pwm)t.push('PWM');}
+ $('#tip').innerHTML=`<b>Pin ${p}</b>: ${t.join(', ')}${c.notes.length?'<br><small>'+c.notes.join(' ')+'</small>':''}`}
+scan();
+</script>
+</body>
+</html>
